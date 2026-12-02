@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>RE: TRY — V5 Director's Cut (True Final Act & Island AI)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&family=Inter:wght@500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+
+<div id="game-wrapper">
+  <!-- FULLSCREEN GAMEPLAY CANVAS -->
+  <canvas id="gameCanvas" width="1280" height="720"></canvas>
+
+  <!-- ==================== MOBILE PORTRAIT HINT ==================== -->
+  <div id="mobile-rotate-hint" class="hidden fixed inset-0 bg-slate-950/92 backdrop-blur-md z-50 flex flex-col items-center justify-center p-6 text-center">
+    <div class="text-5xl mb-4 animate-bounce">📱↻</div>
+    <h2 class="pixel-font text-base text-amber-300 mb-3">ROTATE TO LANDSCAPE</h2>
+    <p class="text-xs text-slate-300 max-w-xs mb-6 leading-relaxed">
+      RE: TRY plays best horizontally with full-width combat visibility and comfortable thumb controls.
+    </p>
+    <button id="btn-dismiss-rotate" class="menu-btn px-6 py-3 rounded-xl bg-amber-500 text-slate-950 font-black pixel-font text-[10px] uppercase">
+      Play Anyway
+    </button>
+  </div>
+
+  <!-- ==================== MOBILE ON-SCREEN TOUCH CONTROLS ==================== -->
+  <div id="mobile-controls" class="hidden fixed inset-x-0 bottom-0 z-20 pointer-events-none px-4 pb-4 sm:px-6 sm:pb-6 flex justify-between items-end">
+    <!-- Left Side: Sliding D-Pad + Down/Pogo -->
+    <div class="pointer-events-auto flex flex-col items-center gap-2">
+      <div id="touch-dpad-row" class="flex items-center gap-3">
+        <button id="touch-left" type="button" class="touch-btn w-16 h-16 sm:w-20 sm:h-20 rounded-2xl text-2xl font-black" aria-label="Move Left">◀</button>
+        <button id="touch-right" type="button" class="touch-btn w-16 h-16 sm:w-20 sm:h-20 rounded-2xl text-2xl font-black" aria-label="Move Right">▶</button>
+      </div>
+      <button id="touch-down" type="button" class="touch-btn w-28 h-10 rounded-xl text-[10px] font-black tracking-wider uppercase" aria-label="Down Slash Modifier">▼ POGO / DOWN</button>
+    </div>
+
+    <!-- Right Side: Combat Cluster -->
+    <div class="pointer-events-auto flex items-end gap-3">
+      <div class="flex flex-col items-center gap-2.5 mb-1">
+        <button id="touch-ult" type="button" class="touch-btn w-14 h-14 sm:w-16 sm:h-16 rounded-full text-amber-300 border-amber-400/50" aria-label="Ultimate">
+          <span class="text-lg leading-none">⚡</span>
+          <span class="text-[9px] font-black mt-0.5">ULT</span>
+        </button>
+        <button id="touch-dash" type="button" class="touch-btn w-14 h-14 sm:w-16 sm:h-16 rounded-full text-sky-300 border-sky-400/50" aria-label="Dash">
+          <span class="text-lg leading-none">💨</span>
+          <span class="text-[9px] font-black mt-0.5">DASH</span>
+        </button>
+      </div>
+      <div class="flex flex-col items-center gap-3">
+        <button id="touch-jump" type="button" class="touch-btn w-16 h-16 sm:w-20 sm:h-20 rounded-full text-emerald-300 border-emerald-400/60" aria-label="Jump">
+          <span class="text-xl leading-none">⬆</span>
+          <span class="text-[10px] font-black mt-0.5">JUMP</span>
+        </button>
+        <button id="touch-attack" type="button" class="touch-btn w-20 h-20 sm:w-24 sm:h-24 rounded-full text-rose-200 border-rose-400/75 bg-rose-950/60" aria-label="Sword Attack">
+          <span class="text-2xl leading-none">⚔️</span>
+          <span class="text-[10px] font-black mt-1">SLASH</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== IN-GAME HUD ==================== -->
+  <div id="hud-layer" class="hidden absolute inset-0 pointer-events-none p-5 flex flex-col justify-between z-10">
+    <!-- Top Bar -->
+    <div class="flex justify-between items-start gap-3">
+      <!-- Left: Health, Soul Hearts, Rage Bar, Dash & Keys -->
+      <div class="glass-panel rounded-2xl p-3.5 flex items-center gap-3.5 min-w-[400px] pointer-events-auto border-l-4 border-l-amber-400">
+        <div id="hud-avatar-badge" class="w-14 h-14 rounded-xl bg-gradient-to-br from-amber-500/30 to-orange-600/20 border border-amber-400/60 flex flex-col items-center justify-center text-amber-300 font-bold pixel-font text-xs shadow-inner">
+          <span>W1</span>
+          <span id="hud-combo-badge" class="text-[9px] text-rose-400 mt-1">C1</span>
+        </div>
+        <div class="flex-1 space-y-1.5">
+          <div class="flex justify-between items-center">
+            <div class="flex items-center gap-2">
+              <span id="hud-char-name" class="text-xs font-bold tracking-wider uppercase text-amber-400 pixel-font">Vanguard</span>
+              <div id="hud-lives-container" class="flex items-center gap-0.5" title="Soul Hearts (Auto-Revive)"></div>
+            </div>
+            <span id="hud-hp-text" class="text-xs font-bold text-emerald-300 font-mono">150 / 150</span>
+          </div>
+          <!-- Health Bar -->
+          <div class="w-full h-3.5 bg-slate-950/90 rounded-full overflow-hidden border border-slate-700 p-0.5">
+            <div id="hud-hp-bar" class="h-full bg-gradient-to-r from-rose-600 via-amber-500 to-emerald-400 rounded-full transition-all duration-150" style="width: 100%;"></div>
+          </div>
+          <!-- Ultimate Rage Bar & Key Status -->
+          <div class="flex items-center gap-3">
+            <div class="flex-1">
+              <div class="flex justify-between text-[9px] font-bold uppercase tracking-wider mb-0.5">
+                <span id="hud-rage-label" class="text-amber-300">⚡ ULTIMATE (Q/K)</span>
+                <span id="hud-rage-pct" class="text-amber-400 font-mono">0%</span>
+              </div>
+              <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+                <div id="hud-rage-bar" class="h-full bg-gradient-to-r from-amber-500 via-orange-500 to-yellow-300 transition-all duration-100" style="width: 0%;"></div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900/90 border border-slate-700 text-xs font-bold">
+              <span>🗝️</span>
+              <span id="hud-keys-count" class="text-amber-300 font-mono">0</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Center: Area Banner + 8-Wave World Progress Minimap -->
+      <div class="glass-panel rounded-2xl px-6 py-3 text-center flex flex-col items-center min-w-[430px]">
+        <div id="hud-area-title" class="pixel-font text-xs text-amber-400 tracking-widest uppercase mb-1.5">AREA 1: EMERALD GRASSLAND</div>
+        <div class="flex items-center gap-4 text-xs text-slate-300 font-semibold mb-2">
+          <span>WAVE: <strong id="hud-wave-num" class="text-white">1 / 8</strong></span>
+          <span class="text-slate-600">|</span>
+          <span>HOSTILES: <strong id="hud-enemies-left" class="text-rose-400">4</strong></span>
+          <span class="text-slate-600">|</span>
+          <span>SHRINE: <strong id="hud-checkpoint-name" class="text-emerald-400">Start Camp</strong></span>
+        </div>
+        <div class="w-full bg-slate-950/90 h-2.5 rounded-full border border-slate-700/80 relative overflow-hidden p-0.5">
+          <div id="hud-world-progress" class="h-full bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-600 rounded-full transition-all duration-150" style="width: 2%;"></div>
+        </div>
+      </div>
+
+      <!-- Right: Score, RPG Shop, Heal & Controls -->
+      <div class="glass-panel rounded-2xl p-3.5 flex items-center gap-2.5 pointer-events-auto border-r-4 border-r-amber-400">
+        <div class="text-right mr-1">
+          <div class="text-[10px] uppercase tracking-widest text-slate-400 font-bold">SCORE / GOLD</div>
+          <div id="hud-score" class="pixel-font text-base text-amber-300">000000</div>
+        </div>
+        <button id="btn-hud-shop" title="Open Shrine RPG Upgrade Shop (B)" class="px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/40 border border-amber-400/60 text-amber-300 text-xs font-bold transition">
+          ⚒️ SHOP (B)
+        </button>
+        <button id="btn-hud-heal" title="Quick Field Heal (+50 HP for 250 Score)" class="px-3 py-2 rounded-xl bg-emerald-900/70 hover:bg-emerald-700 border border-emerald-500/50 text-emerald-200 text-xs font-bold transition">
+          🧪 HEAL (H)
+        </button>
+        <button id="btn-hud-fullscreen" title="Toggle Fullscreen" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-amber-300 text-xs font-bold transition">
+          ⛶
+        </button>
+        <button id="btn-hud-pause" title="Pause Game (ESC)" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-bold transition">
+          || ESC
+        </button>
+      </div>
+    </div>
+
+    <!-- Center Floating Notification Banner -->
+    <div id="hud-toast" class="self-center transition-all duration-300 opacity-0 transform -translate-y-4 pointer-events-none">
+      <div class="glass-panel px-8 py-3.5 rounded-full border-2 border-amber-400/80 shadow-2xl">
+        <span id="hud-toast-text" class="pixel-font text-xs md:text-sm text-amber-300 tracking-wider">CHECKPOINT ACTIVATED!</span>
+      </div>
+    </div>
+
+    <!-- Bottom Boss Health Bar -->
+    <div id="hud-boss-container" class="hidden self-center w-full max-w-4xl mb-2">
+      <div class="glass-panel rounded-2xl p-4 border-2 border-rose-500/80 shadow-2xl">
+        <div class="flex justify-between items-center mb-1.5">
+          <div class="flex items-center gap-2">
+            <span id="hud-boss-tag" class="px-2.5 py-0.5 text-[10px] bg-rose-600 text-white font-black rounded uppercase">ACT 1 BOSS</span>
+            <span id="hud-boss-name" class="pixel-font text-xs md:text-sm text-rose-300 tracking-wider">HOGZILLA, THE IRON TUSK GATEKEEPER</span>
+          </div>
+          <span id="hud-boss-hp-text" class="font-mono text-xs font-bold text-rose-200">650 / 650</span>
+        </div>
+        <div class="w-full h-5 bg-slate-950 rounded-lg overflow-hidden border border-rose-500/50 p-0.5">
+          <div id="hud-boss-bar" class="h-full bg-gradient-to-r from-rose-700 via-red-500 to-amber-500 rounded transition-all duration-100" style="width: 100%;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PLOT TWIST CUTSCENE MODAL (AFTER HOGZILLA FALLS) ==================== -->
+  <div id="menu-twist" class="hidden absolute inset-0 bg-rose-950/90 backdrop-blur-md flex items-center justify-center p-8 z-30">
+    <div class="glass-panel max-w-2xl w-full rounded-2xl p-8 border-2 border-rose-500 text-center shadow-[0_0_80px_rgba(225,29,72,0.6)]">
+      <div class="inline-block px-3 py-1 rounded-full bg-rose-600/30 border border-rose-400 text-rose-300 text-xs font-black uppercase tracking-widest mb-3">
+        🌑 PLOT TWIST — THE BLOOD MOON RISES!
+      </div>
+      <h2 class="pixel-font text-2xl text-white mb-4">HOGZILLA WAS MERELY THE GATEKEEPER!</h2>
+      <p class="text-slate-200 text-sm leading-relaxed mb-6">
+        As Hogzilla collapses, the ancient seal shatters! The sky bleeds crimson as <strong class="text-rose-400">Emperor Malakor, the Corrupted Demon Boar</strong> awakens deep within the Forbidden Blood Sanctum, unleashing his elite <strong class="text-amber-300">Dire Boars, Venom Queen Hornets, and Magma Snails</strong> across the eastern islands!
+      </p>
+      <button id="btn-continue-twist" class="menu-btn px-8 py-4 rounded-xl bg-gradient-to-r from-rose-600 to-amber-500 text-white font-black pixel-font text-xs uppercase shadow-lg">
+        ⚔️ Enter Act II: The Blood Sanctum (Waves 6–8)
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== SHRINE RPG UPGRADE SHOP MODAL (B KEY) ==================== -->
+  <div id="menu-shop" class="hidden absolute inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-8 z-30">
+    <div class="glass-panel max-w-2xl w-full rounded-2xl p-8 border-2 border-amber-400/50">
+      <div class="flex justify-between items-center mb-4">
+        <div>
+          <div class="text-xs font-bold uppercase tracking-widest text-amber-400">ANCIENT SHRINE FORGE</div>
+          <h2 class="pixel-font text-xl text-white mt-1">WARRIOR UPGRADES</h2>
+        </div>
+        <div class="text-right">
+          <div class="text-xs text-slate-400">Available Score / Gold</div>
+          <div id="shop-score-display" class="pixel-font text-lg text-amber-300">0</div>
+        </div>
+      </div>
+      <p class="text-xs text-slate-300 mb-6">Balanced progression: costs scale with each level so every upgrade feels earned!</p>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+        <div class="bg-slate-900/90 p-4 rounded-xl border border-slate-700 flex flex-col justify-between">
+          <div>
+            <div class="flex justify-between items-center mb-1">
+              <span class="font-bold text-amber-300 text-sm">⚔️ Sharpened Blade</span>
+              <span id="shop-lvl-dmg" class="text-xs font-mono text-emerald-400">Lv. 1 / 5</span>
+            </div>
+            <p class="text-xs text-slate-400 mb-3">Increases sword & ultimate damage by +12% per level.</p>
+          </div>
+          <button id="btn-buy-dmg" class="menu-btn w-full py-2.5 rounded-lg bg-amber-500 text-slate-950 font-black text-xs uppercase">
+            Upgrade (350 PTS)
+          </button>
+        </div>
+
+        <div class="bg-slate-900/90 p-4 rounded-xl border border-slate-700 flex flex-col justify-between">
+          <div>
+            <div class="flex justify-between items-center mb-1">
+              <span class="font-bold text-emerald-300 text-sm">🛡️ Vitality Blessing</span>
+              <span id="shop-lvl-hp" class="text-xs font-mono text-emerald-400">Lv. 1 / 5</span>
+            </div>
+            <p class="text-xs text-slate-400 mb-3">Increases Max HP by +25 and immediately heals +40 HP.</p>
+          </div>
+          <button id="btn-buy-hp" class="menu-btn w-full py-2.5 rounded-lg bg-emerald-500 text-slate-950 font-black text-xs uppercase">
+            Upgrade (300 PTS)
+          </button>
+        </div>
+
+        <div class="bg-slate-900/90 p-4 rounded-xl border border-slate-700 flex flex-col justify-between">
+          <div>
+            <div class="flex justify-between items-center mb-1">
+              <span class="font-bold text-sky-300 text-sm">🥾 Swift Wind Boots</span>
+              <span id="shop-lvl-spd" class="text-xs font-mono text-emerald-400">Lv. 1 / 5</span>
+            </div>
+            <p class="text-xs text-slate-400 mb-3">Boosts movement speed (+6%), jump height, and dash cooldown.</p>
+          </div>
+          <button id="btn-buy-spd" class="menu-btn w-full py-2.5 rounded-lg bg-sky-400 text-slate-950 font-black text-xs uppercase">
+            Upgrade (300 PTS)
+          </button>
+        </div>
+
+        <div class="bg-slate-900/90 p-4 rounded-xl border border-slate-700 flex flex-col justify-between">
+          <div>
+            <div class="flex justify-between items-center mb-1">
+              <span class="font-bold text-rose-400 text-sm">❤️ Soul Heart Refill</span>
+              <span id="shop-lvl-heart" class="text-xs font-mono text-rose-300">2 / 3</span>
+            </div>
+            <p class="text-xs text-slate-400 mb-3">Forges +1 extra Auto-Revive Soul Heart (up to 3 Hearts max).</p>
+          </div>
+          <button id="btn-buy-heart" class="menu-btn w-full py-2.5 rounded-lg bg-rose-500 text-white font-black text-xs uppercase">
+            Buy Heart (600 PTS)
+          </button>
+        </div>
+      </div>
+
+      <div class="flex justify-end">
+        <button id="btn-close-shop" class="menu-btn px-8 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold pixel-font text-xs uppercase border border-slate-600">
+          ▶ Resume Battle (B / ESC)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN MENU OVERLAY ==================== -->
+  <div id="menu-main" class="absolute inset-0 flex items-center justify-between px-12 lg:px-24 py-12 z-20">
+    <div class="max-w-lg w-full flex flex-col justify-center glass-panel p-8 rounded-2xl border border-amber-500/30">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-300 text-xs font-semibold mb-3 w-fit">
+        <span>⚔️ V5 DIRECTOR'S CUT — 8 WAVES, 2 BOSSES & ISLAND AI</span>
+      </div>
+      <h1 class="pixel-font text-5xl lg:text-6xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-br from-amber-300 via-orange-400 to-rose-500 drop-shadow-[0_5px_5px_rgba(0,0,0,0.9)] mb-3 animate-float">
+        RE: TRY
+      </h1>
+      <p class="text-slate-300 text-sm mb-6 leading-relaxed">
+        Tactical combat rebalanced! Enemies patrol and guard their own islands without falling into chasms, new Elite <span class="text-rose-400 font-semibold">Dire Boars, Venom Hornets, and Magma Snails</span> join the hunt, and a shocking <span class="text-amber-300 font-semibold">Blood Moon Plot Twist</span> awaits after Hogzilla!
+      </p>
+
+      <div class="flex flex-col gap-3">
+        <button id="btn-new-game" class="menu-btn w-full py-4 px-6 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-slate-950 font-black pixel-font text-xs tracking-wider uppercase shadow-lg">
+          ▶ Start New Adventure
+        </button>
+        <button id="btn-continue" disabled class="menu-btn w-full py-3.5 px-6 rounded-xl bg-emerald-600/90 hover:bg-emerald-500 text-white font-bold pixel-font text-xs tracking-wider uppercase border border-emerald-400/40">
+          ↻ Continue Saved Checkpoint
+        </button>
+        <div class="grid grid-cols-2 gap-3 mt-1">
+          <button id="btn-open-char" class="menu-btn py-3 px-4 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-amber-300 font-bold text-xs uppercase tracking-wider">
+            🛡️ Character Select
+          </button>
+          <button id="btn-open-howto" class="menu-btn py-3 px-4 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-sky-300 font-bold text-xs uppercase tracking-wider">
+            📖 Controls & Guide
+          </button>
+          <button id="btn-open-settings" class="menu-btn py-3 px-4 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold text-xs uppercase tracking-wider">
+            ⚙️ Settings
+          </button>
+          <button id="btn-open-credits" class="menu-btn py-3 px-4 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-purple-300 font-bold text-xs uppercase tracking-wider">
+            ✨ Credits
+          </button>
+        </div>
+        <button id="btn-exit-game" class="menu-btn mt-1 py-2.5 px-4 rounded-xl bg-rose-950/60 hover:bg-rose-900/80 border border-rose-500/30 text-rose-300 font-bold text-xs uppercase tracking-wider">
+          ✕ Exit Game
+        </button>
+      </div>
+    </div>
+
+    <!-- Right Live Character Preview Card -->
+    <div class="glass-panel rounded-2xl p-7 w-96 flex flex-col items-center text-center border border-amber-400/30">
+      <div class="text-[11px] font-bold uppercase tracking-widest text-amber-400 mb-1">ACTIVE WARRIOR</div>
+      <h3 id="menu-preview-name" class="pixel-font text-sm text-white mb-4">Aethelgard Vanguard</h3>
+      <div class="w-48 h-48 rounded-xl bg-slate-950/85 border border-slate-700 flex items-center justify-center mb-4 relative overflow-hidden">
+        <canvas id="previewCanvas" width="180" height="180"></canvas>
+      </div>
+      <p id="menu-preview-desc" class="text-xs text-slate-300 mb-4 leading-relaxed">
+        Balanced steel-forged adventurer. 150 Base HP + 2 Soul Hearts and sturdy vital armor.
+      </p>
+      <div class="w-full text-left text-xs space-y-2 bg-slate-900/80 p-3.5 rounded-lg border border-slate-800">
+        <div class="flex justify-between"><span>Difficulty:</span> <strong id="menu-diff-label" class="text-amber-400">Normal</strong></div>
+        <div class="flex justify-between"><span>Campaign Length:</span> <strong class="text-rose-400">8 Waves + 2 Boss Acts</strong></div>
+        <div class="flex justify-between"><span>Saved Progress:</span> <strong id="menu-save-label" class="text-slate-400">None</strong></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== STORY INTRO SEQUENCE ==================== -->
+  <div id="menu-intro" class="hidden absolute inset-0 bg-slate-950/90 backdrop-blur-md flex flex-col items-center justify-center p-12 z-30">
+    <div class="glass-panel max-w-2xl w-full rounded-2xl p-8 border-2 border-amber-500/40 text-center">
+      <div class="text-xs font-bold uppercase tracking-widest text-amber-400 mb-2">PROLOGUE — THE CURSED ISLANDS</div>
+      <h2 id="intro-title" class="pixel-font text-2xl text-white mb-6">THE TWO SOVEREIGNS</h2>
+      <div id="intro-body" class="text-slate-200 text-base leading-relaxed min-h-[120px] mb-6">
+        Across seven connected islands, fierce creatures guard every cliff edge and refuse to yield their turf. Time your dodges carefully, unlock golden treasure chests, and prepare yourself—for rumors whisper that Hogzilla is only the first of two ancient terrors haunting the High Forest!
+      </div>
+      <div class="flex justify-center gap-4">
+        <button id="btn-skip-intro" class="menu-btn px-8 py-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-slate-950 font-black pixel-font text-xs uppercase">
+          ⚔️ Draw Sword & Begin (SPACE / CLICK)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CHARACTER SELECTION MODAL ==================== -->
+  <div id="menu-char-select" class="hidden absolute inset-0 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-8 z-30">
+    <div class="glass-panel max-w-5xl w-full rounded-2xl p-8 border border-amber-400/30">
+      <div class="flex justify-between items-center mb-6">
+        <div>
+          <h2 class="pixel-font text-xl text-amber-300">SELECT YOUR WARRIOR</h2>
+          <p class="text-xs text-slate-400 mt-1">Balanced stats (150–175 HP + 2 Soul Hearts) for a rewarding, skill-based sword-fighting challenge.</p>
+        </div>
+        <button id="btn-close-char" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">✕ Back</button>
+      </div>
+      <div id="char-cards-grid" class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6"></div>
+      <div class="flex justify-end">
+        <button id="btn-confirm-char" class="menu-btn px-8 py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-slate-950 font-black pixel-font text-xs uppercase">
+          Confirm Warrior
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== HOW TO PLAY & REMAP CONTROLS MODAL ==================== -->
+  <div id="menu-howto" class="hidden absolute inset-0 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-8 z-30">
+    <div class="glass-panel max-w-4xl w-full rounded-2xl p-8 border border-sky-400/30 max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center mb-6">
+        <h2 class="pixel-font text-xl text-sky-300">V5 CONTROLS & ENEMY BESTIARY</h2>
+        <button id="btn-close-howto" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">✕ Back</button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+        <div class="bg-slate-900/80 p-5 rounded-xl border border-slate-800">
+          <h3 class="pixel-font text-xs text-amber-400 mb-3 uppercase">Controls (Click to Remap)</h3>
+          <div class="space-y-2 text-xs">
+            <div class="flex justify-between items-center py-1.5 border-b border-slate-800">
+              <span>Move Left / Right</span>
+              <span class="font-mono font-bold text-amber-300">A, D / Arrow Keys</span>
+            </div>
+            <div class="flex justify-between items-center py-1.5 border-b border-slate-800">
+              <span>Jump</span>
+              <button data-remap="jump" class="remap-btn px-3 py-1 rounded bg-slate-800 hover:bg-amber-500 hover:text-slate-950 font-mono font-bold text-amber-300 border border-slate-700">Space / W</button>
+            </div>
+            <div class="flex justify-between items-center py-1.5 border-b border-slate-800">
+              <span>3-Hit Sword Combo</span>
+              <button data-remap="attack" class="remap-btn px-3 py-1 rounded bg-slate-800 hover:bg-amber-500 hover:text-slate-950 font-mono font-bold text-amber-300 border border-slate-700">Left Click / J</button>
+            </div>
+            <div class="flex justify-between items-center py-1.5 border-b border-slate-800">
+              <span>Aerial Down-Slash (Pogo Bounce)</span>
+              <span class="px-3 py-1 rounded bg-slate-800 font-mono text-sky-300">Hold S/Down + Attack in Air</span>
+            </div>
+            <div class="flex justify-between items-center py-1.5 border-b border-slate-800">
+              <span>Shadow Dash (Invulnerable Roll)</span>
+              <span class="px-3 py-1 rounded bg-slate-800 font-mono text-purple-300">Shift / Right-Click</span>
+            </div>
+            <div class="flex justify-between items-center py-1.5 border-b border-slate-800">
+              <span>Ultimate: Whirlwind Sword Beam</span>
+              <span class="px-3 py-1 rounded bg-amber-950 text-amber-300 font-mono font-bold border border-amber-600">Q or K (100% Rage)</span>
+            </div>
+            <div class="flex justify-between items-center py-1.5">
+              <span>Shrine Upgrade Shop / Field Heal</span>
+              <span class="px-3 py-1 rounded bg-emerald-950 text-emerald-300 font-mono font-bold">B Key / H Key</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-slate-900/80 p-5 rounded-xl border border-slate-800">
+          <h3 class="pixel-font text-xs text-emerald-400 mb-3 uppercase">Island AI & New Elite Enemies</h3>
+          <ul class="space-y-2.5 text-xs text-slate-300">
+            <li><strong class="text-amber-300">🏝️ Island-Bound AI:</strong> Ground enemies recognize cliff edges! They never fall into chasms and cannot cross onto another island—forcing real sword duels on every island.</li>
+            <li><strong class="text-rose-400">🐗 Crimson Dire Boar:</strong> Elite armored boar that unleashes high-speed <em>Tusker Dash</em> charges across its island.</li>
+            <li><strong class="text-purple-300">🐝 Venom Queen Hornet:</strong> Fires ranged toxic stinger bolts from the sky—dodge or dash through them!</li>
+            <li><strong class="text-orange-400">🐌 Magma Shell Snail:</strong> Leaves burning lava trails and takes reduced damage if struck from the front while shielded.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SETTINGS MODAL ==================== -->
+  <div id="menu-settings" class="hidden absolute inset-0 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-8 z-30">
+    <div class="glass-panel max-w-xl w-full rounded-2xl p-8 border border-slate-600/50">
+      <div class="flex justify-between items-center mb-6">
+        <h2 class="pixel-font text-xl text-amber-300">GAME SETTINGS</h2>
+        <button id="btn-close-settings" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">✕ Save & Back</button>
+      </div>
+      <div class="space-y-5 text-sm">
+        <div>
+          <div class="flex justify-between mb-1">
+            <span class="font-semibold">Master Volume</span>
+            <span id="lbl-vol-master" class="font-mono text-amber-400">80%</span>
+          </div>
+          <input id="rng-vol-master" type="range" min="0" max="100" value="80" class="w-full" />
+        </div>
+        <div>
+          <div class="flex justify-between mb-1">
+            <span class="font-semibold">Background Music (BGM)</span>
+            <span id="lbl-vol-bgm" class="font-mono text-amber-400">70%</span>
+          </div>
+          <input id="rng-vol-bgm" type="range" min="0" max="100" value="70" class="w-full" />
+        </div>
+        <div>
+          <div class="flex justify-between mb-1">
+            <span class="font-semibold">Sound Effects (SFX)</span>
+            <span id="lbl-vol-sfx" class="font-mono text-amber-400">85%</span>
+          </div>
+          <input id="rng-vol-sfx" type="range" min="0" max="100" value="85" class="w-full" />
+        </div>
+        <div class="flex items-center justify-between pt-2 border-t border-slate-800">
+          <span class="font-semibold">Mute All Audio</span>
+          <button id="btn-toggle-mute" class="px-4 py-2 rounded-lg bg-slate-800 border border-slate-600 text-xs font-bold text-slate-200">
+            🔊 Audio Active
+          </button>
+        </div>
+        <div class="flex items-center justify-between pt-2 border-t border-slate-800">
+          <span class="font-semibold">Mobile Touch Controls</span>
+          <button id="btn-toggle-touch" class="px-4 py-2 rounded-lg bg-slate-800 border border-slate-600 text-xs font-bold text-amber-300">
+            📱 Auto
+          </button>
+        </div>
+        <div class="flex items-center justify-between pt-2 border-t border-slate-800">
+          <span class="font-semibold">Combat Difficulty</span>
+          <div class="flex gap-2">
+            <button data-diff="Easy" class="diff-btn px-3 py-1.5 rounded-lg bg-slate-800 text-xs font-bold border border-slate-700">Easy</button>
+            <button data-diff="Normal" class="diff-btn px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-bold border border-amber-400">Normal</button>
+            <button data-diff="Hard" class="diff-btn px-3 py-1.5 rounded-lg bg-slate-800 text-xs font-bold border border-slate-700">Hard</button>
+          </div>
+        </div>
+        <div class="flex items-center justify-between pt-2 border-t border-slate-800">
+          <span class="font-semibold">Display Mode</span>
+          <button id="btn-fullscreen" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-amber-300">
+            ⛶ Toggle Monitor Fullscreen
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CREDITS MODAL ==================== -->
+  <div id="menu-credits" class="hidden absolute inset-0 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-8 z-30">
+    <div class="glass-panel max-w-lg w-full rounded-2xl p-8 border border-purple-400/30 text-center">
+      <h2 class="pixel-font text-xl text-purple-300 mb-4">RE: TRY — CREDITS</h2>
+      <div class="space-y-3 text-xs text-slate-300 leading-relaxed mb-6">
+        <p><strong class="text-white">Game Concept & Direction:</strong> RE: TRY Development Project</p>
+        <p><strong class="text-white">2D Sprite Art Packs:</strong> Legacy Fantasy High Forest — Warrior, Boar, Bee, Snail, Golden/Dark Trees, Tiles, and Buildings</p>
+        <p><strong class="text-white">V5 Director's Cut:</strong> Island-Bound Cliff AI, Balanced Combat, Elite Enemy Variants & Two-Act Boss Twist</p>
+      </div>
+      <button id="btn-close-credits" class="menu-btn px-6 py-2.5 rounded-xl bg-purple-600 text-white font-bold text-xs uppercase">Close Credits</button>
+    </div>
+  </div>
+
+  <!-- ==================== PAUSE OVERLAY ==================== -->
+  <div id="menu-pause" class="hidden absolute inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-30">
+    <div class="glass-panel max-w-md w-full rounded-2xl p-8 text-center border border-amber-400/30">
+      <h2 class="pixel-font text-2xl text-amber-300 mb-2">GAME PAUSED</h2>
+      <p class="text-xs text-slate-400 mb-6">Take a breath, warrior. The wilds await your blade.</p>
+      <div class="flex flex-col gap-3">
+        <button id="btn-pause-resume" class="menu-btn py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-slate-950 font-black pixel-font text-xs uppercase">
+          ▶ Resume Adventure
+        </button>
+        <button id="btn-pause-checkpoint" class="menu-btn py-3 rounded-xl bg-emerald-700/80 hover:bg-emerald-600 text-white font-bold text-xs uppercase">
+          ↻ Load Last Checkpoint
+        </button>
+        <button id="btn-pause-settings" class="menu-btn py-3 rounded-xl glass-panel hover:bg-slate-800 text-slate-200 font-bold text-xs uppercase">
+          ⚙️ Audio & Difficulty Settings
+        </button>
+        <button id="btn-pause-restart" class="menu-btn py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 font-bold text-xs uppercase">
+          ⏮ Restart From Beginning
+        </button>
+        <button id="btn-pause-mainmenu" class="menu-btn py-3 rounded-xl bg-rose-950/80 hover:bg-rose-900 text-rose-300 font-bold text-xs uppercase border border-rose-500/30">
+          🏠 Return to Main Menu
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== DEATH / CHECKPOINT RESPAWN OVERLAY ==================== -->
+  <div id="menu-death" class="hidden absolute inset-0 bg-rose-950/85 backdrop-blur-md flex items-center justify-center z-30">
+    <div class="glass-panel max-w-lg w-full rounded-2xl p-8 text-center border-2 border-rose-500/60">
+      <div class="text-xs font-bold uppercase tracking-widest text-rose-400 mb-1">ALL SOUL HEARTS DEPLETED</div>
+      <h2 class="pixel-font text-3xl text-white mb-3">RE: TRY?</h2>
+      <p id="death-subtitle" class="text-xs text-slate-300 mb-6">
+        Your spirit is bound to <strong id="death-cp-name" class="text-emerald-400">Checkpoint 1</strong>. Rise again with full vitality and restored Soul Hearts!
+      </p>
+      <div class="grid grid-cols-2 gap-3 bg-slate-900/90 p-4 rounded-xl border border-slate-800 mb-6 text-xs">
+        <div>
+          <div class="text-slate-400">Current Score</div>
+          <div id="death-score" class="pixel-font text-base text-amber-300 mt-1">0</div>
+        </div>
+        <div>
+          <div class="text-slate-400">Highest Wave Reached</div>
+          <div id="death-wave" class="pixel-font text-base text-rose-300 mt-1">Wave 1 / 8</div>
+        </div>
+      </div>
+      <div class="flex flex-col gap-3">
+        <button id="btn-respawn-cp" class="menu-btn py-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-slate-950 font-black pixel-font text-xs uppercase shadow-lg">
+          ⚡ Respawn at Latest Checkpoint
+        </button>
+        <div class="grid grid-cols-2 gap-3">
+          <button id="btn-death-restart" class="menu-btn py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 font-bold text-xs uppercase">
+            ⏮ Full Restart
+          </button>
+          <button id="btn-death-mainmenu" class="menu-btn py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 font-bold text-xs uppercase border border-slate-700">
+            🏠 Main Menu
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== VICTORY SCREEN OVERLAY ==================== -->
+  <div id="menu-victory" class="hidden absolute inset-0 bg-amber-950/85 backdrop-blur-md flex items-center justify-center z-30">
+    <div class="glass-panel max-w-xl w-full rounded-2xl p-8 text-center border-2 border-amber-400">
+      <div class="text-xs font-bold uppercase tracking-widest text-amber-400 mb-2">BOTH SOVEREIGNS HAVE FALLEN!</div>
+      <h2 class="pixel-font text-4xl text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-yellow-400 to-orange-400 mb-4">
+        TRUE VICTORY!
+      </h2>
+      <p class="text-sm text-slate-200 mb-6">
+        You survived all 8 waves, conquered both <strong class="text-amber-300">Hogzilla</strong> and <strong class="text-rose-400">Demon Emperor Malakor</strong> during the Blood Moon Eclipse, and restored eternal peace to the High Forest!
+      </p>
+      <div class="grid grid-cols-3 gap-3 bg-slate-900/90 p-4 rounded-xl border border-amber-500/30 mb-6 text-xs">
+        <div>
+          <div class="text-slate-400">Final Score</div>
+          <div id="vic-score" class="pixel-font text-base text-amber-300 mt-1">0</div>
+        </div>
+        <div>
+          <div class="text-slate-400">Waves Cleared</div>
+          <div id="vic-waves" class="pixel-font text-base text-emerald-400 mt-1">8 / 8</div>
+        </div>
+        <div>
+          <div class="text-slate-400">True Boss</div>
+          <div class="pixel-font text-base text-rose-400 mt-1">VANQUISHED</div>
+        </div>
+      </div>
+      <div class="flex gap-4">
+        <button id="btn-vic-playagain" class="menu-btn flex-1 py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-slate-950 font-black pixel-font text-xs uppercase">
+          ⚔️ Play Again
+        </button>
+        <button id="btn-vic-mainmenu" class="menu-btn flex-1 py-3.5 rounded-xl glass-panel hover:bg-slate-800 text-white font-bold pixel-font text-xs uppercase">
+          🏠 Main Menu
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+  <!-- Modular Game Scripts (ordered for direct local & web compatibility) -->
+  <script src="js/assets.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/entities/player.js"></script>
+  <script src="js/entities/enemy.js"></script>
+  <script src="js/entities/boss.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/gameplay.js"></script>
+  <script src="js/loop.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/mobile.js"></script>
+</body>
+</html>
